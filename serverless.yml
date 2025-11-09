@@ -7,10 +7,12 @@ provider:
   # Default memory size for functions (default: 1024MB)
   memorySize: 1024
   timeout: 20
+  # Use the pre-existing role provided by AWS Academy
   iam:
-    role: arn:aws:iam::640145907648:role/LabRole	
+    role: arn:aws:iam::640145907648:role/LabRole
   environment:
     TABLE_NAME: ${sls:stage}-t_comentarios
+    INGEST_BUCKET: ${self:service}-ingest-${sls:stage}
 
 functions:
   crear:
@@ -40,3 +42,30 @@ resources:
             KeyType: RANGE
         # Set the capacity to auto-scale
         BillingMode: PAY_PER_REQUEST
+
+    IngestBucket:
+      Type: AWS::S3::Bucket
+      Properties:
+        BucketName: ${self:service}-ingest-${sls:stage}
+        PublicAccessBlockConfiguration:
+          BlockPublicAcls: true
+          BlockPublicPolicy: true
+          IgnorePublicAcls: true
+          RestrictPublicBuckets: true
+
+    IngestBucketPolicy:
+      Type: AWS::S3::BucketPolicy
+      Properties:
+        Bucket: !Ref IngestBucket
+        PolicyDocument:
+          Version: '2012-10-17'
+          Statement:
+            - Sid: AllowLabRolePutObject
+              Effect: Allow
+              Principal:
+                AWS: arn:aws:iam::640145907648:role/LabRole
+              Action:
+                - s3:PutObject
+                - s3:PutObjectAcl
+              Resource:
+                - Fn::Join: ['', ['arn:aws:s3:::', { Ref: 'IngestBucket' }, '/*']]
